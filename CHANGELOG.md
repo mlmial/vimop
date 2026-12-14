@@ -1,4 +1,10 @@
 # Changelog
+## [Unreleased]
+### Changed
+- de novo assembly uses miniasm with racon polishing instead of canu (new Docker image miniasm 1.0.0); the `canu_*` parameters are replaced by `miniasm_*` parameters
+- reads are no longer filtered by length before assembly; miniasm's minimum span (`--miniasm_min_span`) applies instead
+- the assembly statistics no longer list corrected reads
+
 ## [1.0.7] - 2026-12-04
 ### Added
 - conda profile: 1 h timeout for creating the conda environments to avoid hanging on slow connections
