@@ -601,7 +601,7 @@ def html_report(
                     'Filter': 'Filter used on reads before assembly',
                     'Contig': 'Contig identifier',
                     'Length': 'Length of the contig in base pairs',
-                    'Number of reads': 'Number of (corrected) reads used by canu to build this contig',
+                    'Number of reads': 'Number of reads used by miniasm to build this contig',
                     'Blast Hit': 'Virus reference genome found with blast search',
                     'Organism': 'Organism of the blast hit',
                     'Hit length': 'Length of the blast hit reference genome in base pairs',

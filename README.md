@@ -42,7 +42,7 @@ This pipeline runs best on a powerful laptop or PC.
 We recommend at least 30 GB RAM and 16 CPUs.
 Depending on your dataset, the pipeline may also work on lower resources.
 You can change the parameters `--min_cpus`, `--min_ram`, `--min_disk_space_work_gb` and `--min_disk_space_out_gb` and the pipeline will run with less.
-However, this may or may not work, and it may take much longer, as some tools like Canu need quite some resources. 
+However, this may or may not work, and it may take much longer, as some tools need quite some resources. 
 
 ## Software dependencies
 
@@ -171,14 +171,14 @@ After the initial assembly, an iterative re-assembly procedure is run (unless de
 The purpose is to also find virus segments, that are present in very low concentration.
 All reads are mapped to the contigs and those that map are removed.
 The remaining reads get assembled once more.
-This procedure is repeated until a maximum number of cycles is reached, no reads are left after filtering or no contigs are produced by the canu assembly.
+This procedure is repeated until a maximum number of cycles is reached, no reads are left after filtering or no contigs are produced by the miniasm assembly.
 
 For read sets that were filtered to a target (see previous section), there is a special procedure if no contigs were assembled.
 In this case, the longest X reads (set with `--nocontigs_max_reads_precluster`) are passed to a clustering by cd-hit-est.
 Of these clusters, the longest Y reads (set with `--nocontigs_nreads`) are chosen instead of contigs for the following target search.
-Canu-corrected reads are used for this if available, else the raw reads.
 
-A number of parameters for the canu assembler can be set, that determine how many reads are used and corrected for assembly. See options.
+Contigs are assembled by miniasm from all-vs-all read overlaps found by minimap2 and then polished with racon (`--miniasm_racon_rounds`).
+The miniasm parameters can be set as well. See options.
 
 ### Reference identification
 
