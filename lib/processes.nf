@@ -343,8 +343,40 @@ process filter_virus_target {
 }
 
 
-process assemble_canu {
-    label "canu"
+def miniasmAssembly(String reads, String outdir, int cpus) {
+    return """
+    mkdir -p ${outdir}
+    minimap2 -x ${params.miniasm_presets} -t ${cpus} ${reads} ${reads} > ${outdir}/overlaps.paf
+    miniasm \\
+        -m ${params.miniasm_min_match_length} \\
+        -c ${params.miniasm_min_coverage} \\
+        -s ${params.miniasm_min_span} \\
+        -e ${params.miniasm_unitig_threshold} \\
+        -n ${params.miniasm_ovl_removal_rounds} \\
+        -I ${params.miniasm_min_match_ratio} \\
+        -F ${params.miniasm_final_drop_ratio} \\
+        -f ${reads} \\
+        ${outdir}/overlaps.paf > ${outdir}/asm.gfa
+    awk '\$1 == "S" {print ">"\$2"\\n"\$3}' ${outdir}/asm.gfa > ${outdir}/asm.draft.fasta
+
+    round=0
+    while [[ \$round -lt ${params.miniasm_racon_rounds} ]]
+    do
+        round=\$((round + 1))
+        minimap2 -x map-ont -t ${cpus} ${outdir}/asm.draft.fasta ${reads} > ${outdir}/polishing.paf
+        racon -t ${cpus} ${reads} ${outdir}/polishing.paf ${outdir}/asm.draft.fasta > ${outdir}/racon.fasta \\
+        && mv ${outdir}/racon.fasta ${outdir}/asm.draft.fasta
+    done
+
+    # canu-style len= and reads= headers for canu_contig_info; reads are the unitig's "a" lines
+    awk 'FNR == NR {if (\$1 == "a") nreads[\$2]++; next} /^>/ {name = substr(\$1, 2); next} {print ">"name" len="length(\$0)" reads="nreads[name] + 0; print}' \\
+        ${outdir}/asm.gfa ${outdir}/asm.draft.fasta > ${outdir}/asm.contigs.fasta
+    """
+}
+
+
+process assemble_miniasm {
+    label "miniasm"
     cpus { minCpus(16) }
     memory { minRAM(24) }
     input:
@@ -354,62 +386,21 @@ process assemble_canu {
         tuple val(meta), path("assembly_stats_${meta.mapping_target}.tsv"), emit: stats
     script:
     """
-    ${task.ext.conda_init ?: ''}
-    ${task.ext.conda_activate ?: ''}
-
-    seqtk seq -L ${params.canu_min_read_length} seqs.fastq > filtered.minlen.fastq
-
-    ${task.ext.conda_deactivate ?: ''}
-
-    outdir=.
     set +e
-    canu \\
-        -nanopore-raw filtered.minlen.fastq \\
-        -fast \\
-        -p asm \\
-        -d \$outdir \\
-        genomeSize=${params.canu_genome_size} \\
-        minReadLength=${params.canu_min_read_length} \\
-        minOverlapLength=${params.canu_min_overlap_length} \\
-        corOutCoverage=${params.canu_cor_out_coverage} \\
-        readSamplingBias=${params.canu_read_sampling_bias} \\
-        stopOnLowCoverage=${params.canu_stop_on_low_coverage} \\
-        minInputCoverage=${params.canu_min_input_coverage} \\
-        maxInputCoverage=${params.canu_max_input_coverage} \\
-        maxThreads=${task.cpus} \\
-        maxMemory=${task.memory.toGiga()}g
+    ${miniasmAssembly("seqs.fastq", ".", task.cpus)}
     set -e
-
-    ${task.ext.conda_activate ?: ''}
 
     touch asm.contigs.fasta
 
-    if [[ ! -f asm.correctedReads.fasta.gz ]]
-    then
-        touch asm.correctedReads.fasta
-        gzip asm.correctedReads.fasta
-    fi
-
     ${seqstatsHeader("stats.tsv")}
-    ${seqstatsLine("raw_" + meta.mapping_target, "filtered.minlen.fastq", "stats.tsv")}
-    ${seqstatsLine("corrected_" + meta.mapping_target, "asm.correctedReads.fasta.gz", "stats.tsv")}
+    ${seqstatsLine("raw_" + meta.mapping_target, "seqs.fastq", "stats.tsv")}
     ${seqstatsLine("contigs_" + meta.mapping_target, "asm.contigs.fasta", "stats.tsv")}
 
     if [[ "${get_reads_if_no_contigs}" == "true" && ! -s asm.contigs.fasta ]]
     then
-        # no contigs, get some reads, prefer corrected reads if they are available
-        if [[ ${isNotEmptyCheck("asm.correctedReads.fasta.gz")} ]]
-        then
-            seqkit sort -l -r asm.correctedReads.fasta.gz \\
-            | seqkit head -n ${params.nocontigs_max_reads_precluster} > longest_reads.fasta
-
-            read_type=corrected
-        else
-            seqkit fq2fa seqs.fastq | seqkit sort -l -r \\
-            | seqkit head -n ${params.nocontigs_max_reads_precluster} > longest_reads.fasta
-
-            read_type=raw
-        fi
+        # no contigs, get some reads
+        seqkit fq2fa seqs.fastq | seqkit sort -l -r \\
+        | seqkit head -n ${params.nocontigs_max_reads_precluster} > longest_reads.fasta
 
         if [[ -s longest_reads.fasta ]]
         then
@@ -425,7 +416,7 @@ process assemble_canu {
 
             # rename the reads and add header infos
             rename_seqs.py \\
-                --prefix \${read_type}_read_ \\
+                --prefix raw_read_ \\
                 --input selected.fasta \\
                 --output renamed.fasta
 
@@ -441,8 +432,8 @@ process assemble_canu {
 }
 
 
-process reassemble_canu {
-    label "canu"
+process reassemble_miniasm {
+    label "miniasm"
     cpus { minCpus(16) }
     memory { minRAM(24) }
     input:
@@ -452,13 +443,10 @@ process reassemble_canu {
         tuple val(meta), path("reassembly.stats.tsv"), emit: stats
     script:
     """
-    ${task.ext.conda_init ?: ''}
-    ${task.ext.conda_activate ?: ''}
-
     ${seqstatsHeader("reassembly.stats.tsv")}
     touch new.contigs.fasta
 
-    seqtk seq -L ${params.canu_min_read_length} seqs.fastq > filtered.fastq
+    cp seqs.fastq filtered.fastq
 
     ${seqstatsLine("input_reassembly", "filtered.fastq", "reassembly.stats.tsv")}
 
@@ -494,28 +482,10 @@ process reassemble_canu {
             break
         fi
 
-        ${task.ext.conda_deactivate ?: ''}
-
-        outdir=canu_output_\$i
+        outdir=miniasm_output_\$i
         set +e
-        canu \\
-            -nanopore-raw filtered.fastq \\
-            -fast \\
-            -p asm \\
-            -d \$outdir \\
-            genomeSize=${params.canu_genome_size} \\
-            minReadLength=${params.canu_min_read_length} \\
-            minOverlapLength=${params.canu_min_overlap_length} \\
-            corOutCoverage=${params.canu_cor_out_coverage} \\
-            readSamplingBias=${params.canu_read_sampling_bias} \\
-            stopOnLowCoverage=${params.canu_stop_on_low_coverage} \\
-            minInputCoverage=${params.canu_min_input_coverage} \\
-            maxInputCoverage=${params.canu_max_input_coverage} \\
-            maxThreads=${task.cpus} \\
-            maxMemory=${task.memory.toGiga()}g
+        ${miniasmAssembly("filtered.fastq", "\$outdir", task.cpus)}
         set -e
-
-        ${task.ext.conda_activate ?: ''}
 
         if [[ ! -s \$outdir/asm.contigs.fasta ]]
         then
@@ -536,7 +506,6 @@ process reassemble_canu {
         cat contigs.\$i.fasta >> new.contigs.fasta
 
         ${seqstatsLine("raw_reassembly\$i", "filtered.fastq", "reassembly.stats.tsv")}
-        ${seqstatsLine("corrected_reassembly\$i", "\$outdir/asm.correctedReads.fasta.gz", "reassembly.stats.tsv")}
         ${seqstatsLine("contigs_reassembly\$i", "contigs.\$i.fasta", "reassembly.stats.tsv")}
     
         mv contigs.\$i.fasta last.contigs.fasta

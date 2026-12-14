@@ -422,61 +422,68 @@
       "fa_icon": "fas fa-database",
       "description": "Advanced settings for mapping and consensus creation.",
       "properties": {
-        "canu_min_read_length": {
-          "type": "integer",
-          "default": 200,
-          "description": "Canu minimum read length",
-          "help_text": "Reads shorter than this threshold are excluded from the assembly process.",
-          "fa_icon": "fas fa-sort-amount-down-alt"
+        "miniasm_presets": {
+          "type": "string",
+          "default": "ava-ont",
+          "description": "minimap2 preset for the read overlaps",
+          "help_text": "minimap2 preset (-x) for the all-vs-all read overlaps that miniasm assembles.",
+          "fa_icon": "fas fa-sliders-h"
         },
-        "canu_min_overlap_length": {
+        "miniasm_min_match_length": {
           "type": "integer",
-          "default": 200,
-          "description": "Canu minimum overlap length",
-          "help_text": "Overlaps shorter than this value are disregarded.",
+          "default": 50,
+          "description": "miniasm minimum match length",
+          "help_text": "Overlaps with fewer matching bases are disregarded (miniasm -m).",
           "fa_icon": "fas fa-ruler-horizontal"
         },
-        "canu_genome_size": {
+        "miniasm_min_coverage": {
           "type": "integer",
-          "default": 30000,
-          "description": "Estimated total genome size for Canu",
-          "help_text": "An estimate of the genome size to be assembled.",
+          "default": 1,
+          "description": "miniasm minimum coverage",
+          "help_text": "Minimum number of overlapping reads for a read region to be kept (miniasm -c).",
+          "fa_icon": "far fa-hand-paper"
+        },
+        "miniasm_min_span": {
+          "type": "integer",
+          "default": 50,
+          "description": "miniasm minimum span",
+          "help_text": "Overlaps spanning fewer bases are disregarded; also the minimum overlap (miniasm -s).",
           "fa_icon": "fas fa-arrows-alt-h"
         },
-        "canu_read_sampling_bias": {
+        "miniasm_unitig_threshold": {
           "type": "integer",
-          "default": 5,
-          "description": "Canu read sampling bias",
-          "help_text": "Bias towards selecting longer reads during downsampling.",
-          "fa_icon": "fas fa-sort-amount-down"
+          "default": 1,
+          "description": "miniasm small unitig threshold",
+          "help_text": "Dead ends of the assembly graph with fewer reads are cut (miniasm -e).",
+          "fa_icon": "fas fa-cut"
         },
-        "canu_max_input_coverage": {
+        "miniasm_ovl_removal_rounds": {
           "type": "integer",
-          "default": 200,
-          "description": "Canu maximum input coverage",
-          "help_text": "Maximum coverage to use for the assembly input.",
-          "fa_icon": "fas fa-sort-amount-down"
+          "default": 1,
+          "description": "miniasm rounds of short overlap removal",
+          "help_text": "Rounds of removing short overlaps from the assembly graph (miniasm -n).",
+          "fa_icon": "fas fa-redo"
         },
-        "canu_cor_out_coverage": {
-          "type": "integer",
-          "default": 10000,
-          "description": "Canu corrected output coverage",
-          "help_text": "Controls how many reads will be corrected in the correction phase.",
-          "fa_icon": "fas fa-times"
-        },
-        "canu_stop_on_low_coverage": {
-          "type": "integer",
+        "miniasm_min_match_ratio": {
+          "type": "number",
           "default": 0,
-          "description": "Canu stop on low coverage",
-          "help_text": "If coverage drops below this value, Canu will stop.",
-          "fa_icon": "far fa-hand-paper"
+          "description": "miniasm minimum end-to-end match ratio",
+          "help_text": "Overlaps aligned over a smaller share of their length count as internal matches (miniasm -I).",
+          "fa_icon": "fas fa-percentage"
         },
-        "canu_min_input_coverage": {
-          "type": "integer",
+        "miniasm_final_drop_ratio": {
+          "type": "number",
           "default": 0,
-          "description": "Canu minimum input coverage",
-          "help_text": "Minimum required coverage before Canu starts assembling.",
-          "fa_icon": "far fa-hand-paper"
+          "description": "miniasm aggressive overlap drop ratio in the end",
+          "help_text": "Overlap drop ratio of the last graph cleaning step (miniasm -F).",
+          "fa_icon": "fas fa-percentage"
+        },
+        "miniasm_racon_rounds": {
+          "type": "integer",
+          "default": 2,
+          "description": "Rounds of racon polishing",
+          "help_text": "Number of times the miniasm contigs are polished with racon; 0 skips polishing.",
+          "fa_icon": "fas fa-redo"
         },
         "nocontigs_enable_read_usage": {
           "type": "boolean",

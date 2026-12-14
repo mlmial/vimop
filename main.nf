@@ -33,8 +33,8 @@ include {
     filter_with_centrifuge;
     filter_contaminants;
     filter_virus_target;
-    assemble_canu;
-    reassemble_canu;
+    assemble_miniasm;
+    reassemble_miniasm;
     no_assembly;
     pop_bubbles;
     prepare_blast_search;
@@ -134,7 +134,7 @@ workflow pipeline {
         if (checkFlag(params.assemble_notarget) || db_config.virusTargets.size() > 0) {
             first_assemblies = to_assemble_notarget
             | mix(to_assemble_targeted)
-            | assemble_canu
+            | assemble_miniasm
         } else {
             first_assemblies = samples
             | map { meta, _reads, _stats -> meta + ["mapping_target": "no-assembly"] }
@@ -151,7 +151,7 @@ workflow pipeline {
         | groupTuple(by: 0)
         | join(cleaned_reads, by: 0)
         | map { samplename, contigs, reads -> [["alias": samplename, "mapping_target": "re-assembly"], contigs, reads] }
-        | reassemble_canu
+        | reassemble_miniasm
 
         contigs = first_assemblies.contigs
         | mix(re_assemblies.contigs)
