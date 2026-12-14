@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-images=(canu centrifuge general ingress medaka report structural_variants)
+images=(canu centrifuge general ingress medaka miniasm report structural_variants)
 docker_user=oprgroup
 
 if [[ $# -gt 0 ]]
